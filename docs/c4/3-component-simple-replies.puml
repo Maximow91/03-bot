@@ -8,8 +8,8 @@ skinparam ranksep 70
 
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
 
-Container_Boundary(app, "HTTP application (Node.js 20 + Hono)") {
-  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "On /start passes the first name from the Telegram profile, on anything else passes only the chat")
+Container_Boundary(app, "telegram-webhook Edge Function (code from supabase/src)") {
+  Component(router, "routeMessage", "presentation, telegram-webhook-router.ts", "On /start passes the first name from the Telegram profile, on anything else passes only the chat")
 
   Component(startPresenter, "startGreetingPresenter", "presentation", "greeting(firstName) → reply text, with /convert and /weather examples")
   Component(defaultPresenter, "unrecognizedMessagePresenter", "presentation", "commandList() → reply text, without /start")

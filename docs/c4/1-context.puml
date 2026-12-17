@@ -4,17 +4,17 @@
 title Currency and weather bot: System Context
 
 Person(user, "Telegram user", "Writes to the bot in a private chat or in a group")
+Person(dev, "Developer", "Deploys the bot and registers the webhook")
 
-System(bot, "Currency and weather bot", "Greets the user (/start), converts currencies (/convert), shows the current weather (/weather), answers anything else with the list of commands")
+System(bot, "Currency and weather bot", "Supabase Edge Functions. Greets the user (/start), converts currencies (/convert), shows the current weather (/weather), answers anything else with the list of commands")
 
 System_Ext(telegram, "Telegram", "Messenger and Bot API (api.telegram.org)")
-System_Ext(cloudflare, "Cloudflare Quick Tunnel", "Public HTTPS address *.trycloudflare.com for the local server")
 System_Ext(frankfurter, "Frankfurter", "Exchange rates, free, no key (api.frankfurter.dev)")
 System_Ext(weatherApi, "WeatherAPI.com", "Current weather, personal API key (api.weatherapi.com)")
 
 Rel(user, telegram, "Sends a message, receives the reply", "Telegram client")
-Rel(telegram, cloudflare, "Delivers the update", "HTTPS POST /telegram/webhook")
-Rel(cloudflare, bot, "Forwards the request", "tunnel")
+Rel(telegram, bot, "Delivers the update", "HTTPS POST /functions/v1/telegram-webhook")
+Rel(dev, bot, "Registers the webhook once after deploy", "HTTPS POST /functions/v1/set-webhook")
 Rel(bot, telegram, "Registers the webhook, sends the reply", "HTTPS, Bot API")
 Rel(bot, frankfurter, "Gets the exchange rate", "HTTPS, JSON")
 Rel(bot, weatherApi, "Gets the current weather", "HTTPS, JSON")

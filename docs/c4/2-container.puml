@@ -3,31 +3,31 @@
 
 title Currency and weather bot: Containers
 
-LAYOUT_LEFT_RIGHT()
 skinparam nodesep 70
 skinparam ranksep 110
 
 Person(user, "Telegram user", "Writes to the bot in a private chat or in a group")
+Person(dev, "Developer", "Deploys the functions, calls set-webhook once")
 
 System_Ext(telegram, "Telegram", "Messenger and Bot API (api.telegram.org)")
-System_Ext(cloudflare, "Cloudflare Edge", "Quick Tunnel: *.trycloudflare.com, HTTPS")
 System_Ext(frankfurter, "Frankfurter", "Exchange rates, free, no key")
 System_Ext(weatherApi, "WeatherAPI.com", "Current weather, personal API key")
 
-System_Boundary(bot, "Currency and weather bot") {
-  Container(app, "HTTP application", "Node.js 20, Hono, @hono/node-server", "Receives the webhook on port 3002, routes /start, /convert, /weather, answers anything else with the list of commands. Run: pnpm start")
-  Container(tunnel, "cloudflared", "Cloudflare Tunnel agent", "Keeps an outbound connection to Cloudflare and forwards requests to localhost:3002. Run: pnpm tunnel")
-  ContainerDb(env, ".env", "Env file, not in git", "TELEGRAM_TOKEN, WEBHOOK_SECRET, WEATHER_API_KEY, PUBLIC_URL. The template .env.example is in git")
+System_Boundary(bot, "Currency and weather bot (Supabase project)") {
+  Container(webhookFn, "telegram-webhook", "Supabase Edge Function, Deno, TypeScript", "Receives the webhook: routes /start, /convert, /weather, answers anything else with the list of commands, always replies 200. Code from supabase/src is bundled in")
+  Container(setWebhookFn, "set-webhook", "Supabase Edge Function, Deno, TypeScript", "Checks that all secrets are set and registers telegram-webhook as the bot's webhook. Called once after deploy")
+  ContainerDb(secrets, "Edge Function secrets", "Supabase secrets, not in git", "TELEGRAM_TOKEN, WEBHOOK_SECRET, WEATHER_API_KEY, PUBLIC_URL. Set with supabase secrets set")
 }
 
 Rel(user, telegram, "Sends a message, receives the reply", "Telegram client")
-Rel(telegram, cloudflare, "Delivers the update with the secret in a header", "HTTPS POST /telegram/webhook")
-Rel(cloudflare, tunnel, "Passes the request", "QUIC, connection opened from inside")
-Rel(tunnel, app, "Forwards the request", "HTTP, localhost:3002")
-Rel(app, env, "Reads the token, the secret, the API key and the public URL through config.mjs", "node --env-file, process.env")
-Rel(app, telegram, "setWebhook, sendMessage", "HTTPS, JSON")
-Rel(app, frankfurter, "Gets the rate", "HTTPS GET /v2/rate/{from}/{to}")
-Rel(app, weatherApi, "Gets the current weather", "HTTPS GET /v1/current.json?key=…&q=…&lang=ru")
+Rel(telegram, webhookFn, "Delivers the update", "HTTPS POST /functions/v1/telegram-webhook")
+Rel(dev, setWebhookFn, "Calls once after deploy", "HTTPS POST /functions/v1/set-webhook")
+Rel(webhookFn, secrets, "Reads the token and the API key through config.ts", "process.env")
+Rel(setWebhookFn, secrets, "Reads the token, the secret and the public URL through config.ts", "process.env")
+Rel(setWebhookFn, telegram, "setWebhook(PUBLIC_URL + /functions/v1/telegram-webhook, secret_token)", "HTTPS, JSON")
+Rel(webhookFn, telegram, "sendMessage", "HTTPS, JSON")
+Rel(webhookFn, frankfurter, "Gets the rate", "HTTPS GET /v2/rate/{from}/{to}")
+Rel(webhookFn, weatherApi, "Gets the current weather", "HTTPS GET /v1/current.json?key=…&q=…&lang=ru")
 
 SHOW_LEGEND()
 @enduml

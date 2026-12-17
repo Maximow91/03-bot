@@ -1,22 +1,28 @@
 @startuml deployment
 !include <C4/C4_Deployment>
 
-title Currency and weather bot: Deployment (local development)
+title Currency and weather bot: Deployment (Supabase cloud)
 
 Deployment_Node(mac, "Developer's MacBook", "macOS, arm64") {
-  Deployment_Node(node, "Node.js", "v20, pnpm start process") {
-    Container(app, "HTTP application", "Hono, @hono/node-server", "Listens on port 3002")
+  Deployment_Node(cli, "Supabase CLI", "Homebrew") {
+    Container(cliTool, "supabase", "CLI", "functions deploy telegram-webhook set-webhook, secrets set")
   }
-  Deployment_Node(cfd, "cloudflared", "Homebrew, pnpm tunnel process") {
-    Container(tunnel, "Tunnel agent", "cloudflared", "Quick Tunnel without an account, forwards requests to localhost:3002")
-  }
-  Deployment_Node(fs, "File system", "02-01-bot folder") {
-    ContainerDb(env, ".env", "Env file, in .gitignore", "TELEGRAM_TOKEN, WEBHOOK_SECRET, WEATHER_API_KEY, PUBLIC_URL (tunnel address). Only .env.example with placeholders is in git")
+  Deployment_Node(shell, "Terminal", "curl") {
+    Container(curl, "curl", "HTTP client", "POST set-webhook once after deploy")
   }
 }
 
-Deployment_Node(cf, "Cloudflare", "Global edge network") {
-  Container_Ext(edge, "trycloudflare.com", "Quick Tunnel", "Random HTTPS address, changes on every tunnel start")
+Deployment_Node(supabase, "Supabase cloud", "Project <project-ref>.supabase.co") {
+  Deployment_Node(gateway, "API gateway", "/functions/v1/*") {
+    Container(gw, "Edge Functions gateway", "Supabase", "verify_jwt off for both functions (config.jsonc): the functions decide who gets in")
+  }
+  Deployment_Node(runtime, "Edge Runtime", "Deno 2") {
+    Container(webhookFn, "telegram-webhook", "Edge Function", "Receives updates, routes them to the scenarios")
+    Container(setWebhookFn, "set-webhook", "Edge Function", "Registers the webhook")
+  }
+  Deployment_Node(store, "Secrets", "Project settings") {
+    ContainerDb(secrets, "Edge Function secrets", "Not in git", "TELEGRAM_TOKEN, WEBHOOK_SECRET, WEATHER_API_KEY, PUBLIC_URL")
+  }
 }
 
 Deployment_Node(tg, "Telegram", "Telegram cloud") {
@@ -31,14 +37,17 @@ Deployment_Node(wa, "WeatherAPI.com", "Public API, free plan with a monthly limi
   Container_Ext(wApi, "Weather API", "api.weatherapi.com", "GET /v1/current.json, key in the key parameter")
 }
 
-Rel(tunnel, edge, "Opens the connection from inside", "QUIC, outbound port 7844")
-Rel(botApi, edge, "Update", "HTTPS POST /telegram/webhook")
-Rel(edge, tunnel, "Passes the request", "over the open connection")
-Rel(tunnel, app, "Forwards the request", "HTTP, localhost:3002")
-Rel(app, env, "Reads on startup through config.mjs", "node --env-file, process.env")
-Rel(app, botApi, "setWebhook, sendMessage", "HTTPS, JSON")
-Rel(app, fxApi, "Exchange rate", "HTTPS, JSON")
-Rel(app, wApi, "Current weather", "HTTPS, JSON")
+Rel(cliTool, runtime, "Deploys the functions, sets the secrets", "Supabase Management API")
+Rel(curl, gw, "POST /functions/v1/set-webhook", "HTTPS")
+Rel(botApi, gw, "Update", "HTTPS POST /functions/v1/telegram-webhook")
+Rel(gw, webhookFn, "Passes the update")
+Rel(gw, setWebhookFn, "Passes the call")
+Rel(webhookFn, secrets, "Reads through config.ts", "process.env")
+Rel(setWebhookFn, secrets, "Reads through config.ts", "process.env")
+Rel(setWebhookFn, botApi, "setWebhook", "HTTPS, JSON")
+Rel(webhookFn, botApi, "sendMessage", "HTTPS, JSON")
+Rel(webhookFn, fxApi, "Exchange rate", "HTTPS, JSON")
+Rel(webhookFn, wApi, "Current weather", "HTTPS, JSON")
 
 SHOW_LEGEND()
 @enduml

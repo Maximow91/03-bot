@@ -9,8 +9,8 @@ skinparam ranksep 70
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
 System_Ext(frankfurter, "Frankfurter", "api.frankfurter.dev")
 
-Container_Boundary(app, "HTTP application (Node.js 20 + Hono)") {
-  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "On /convert parses '<amount> <from> <to>' (12,5 → 12.5) into { amount, from, to }")
+Container_Boundary(app, "telegram-webhook Edge Function (code from supabase/src)") {
+  Component(router, "routeMessage", "presentation, telegram-webhook-router.ts", "On /convert parses '<amount> <from> <to>' (12,5 → 12.5) into { amount, from, to }")
   Component(presenter, "convertCurrencyPresenter", "presentation", "converted(...), invalidRequest(), unknownCurrency(code), unavailable() → reply text, owns the format hint and number formatting")
   Component(useCase, "convertCurrencyUseCase", "application", "execute({ chatId, amount, from, to }): validates the request, gets the rate, sends the reply chosen by the outcome")
   Component(fxClient, "frankfurterApiClient", "adapters", "getRate(from, to) → { status: ok | unknown-currency | unavailable, date, rate }")

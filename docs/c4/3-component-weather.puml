@@ -6,17 +6,17 @@ title Currency and weather bot: Components, /weather scenario
 skinparam nodesep 60
 skinparam ranksep 70
 
-ContainerDb(env, ".env", "Env file, not in git", "WEATHER_API_KEY")
+ContainerDb(env, "Edge Function secrets", "Supabase secrets, not in git", "WEATHER_API_KEY")
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
 System_Ext(weatherApi, "WeatherAPI.com", "api.weatherapi.com")
 
-Container_Boundary(app, "HTTP application (Node.js 20 + Hono)") {
-  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "On /weather joins all words after the command into { city }")
+Container_Boundary(app, "telegram-webhook Edge Function (code from supabase/src)") {
+  Component(router, "routeMessage", "presentation, telegram-webhook-router.ts", "On /weather joins all words after the command into { city }")
   Component(presenter, "weatherPresenter", "presentation", "currentWeather(...), cityMissing(), cityNotFound(city), unavailable() → reply text, owns the format hint")
   Component(useCase, "weatherUseCase", "application", "execute({ chatId, city }): validates the city, gets the weather, sends the reply chosen by the outcome")
   Component(wClient, "weatherApiClient", "adapters", "getCurrentWeather(city) → { status: ok | not-found | unavailable, location, time, condition, temperatures, wind, humidity }")
   Component(tgClient, "telegramApiClient", "adapters", "sendMessage(chatId, text)")
-  Component(config, "config", "src/config.mjs", "weatherApiKey from process.env")
+  Component(config, "config", "src/config.ts", "weatherApiKey from process.env")
 }
 
 Rel(router, useCase, "execute({ chatId, city })")
@@ -24,7 +24,7 @@ Rel(useCase, presenter, "currentWeather / cityMissing / cityNotFound / unavailab
 Rel(useCase, wClient, "getCurrentWeather(city)")
 Rel(useCase, tgClient, "sendMessage")
 Rel(wClient, config, "config.weatherApiKey", "import")
-Rel(config, env, "Reads on import", "process.env, node --env-file")
+Rel(config, env, "Reads on import", "process.env from node:process")
 Rel(wClient, weatherApi, "GET /v1/current.json", "HTTPS, JSON")
 Rel(tgClient, telegram, "sendMessage", "HTTPS, JSON")
 
