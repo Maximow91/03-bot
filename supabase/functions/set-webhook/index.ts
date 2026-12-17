@@ -6,7 +6,8 @@ import { telegramApiClient } from "../../src/adapters/telegram-api-client.ts";
 
 // Registers the telegram-webhook function as the bot's webhook.
 // Call once after deploy (and after changing the URL or WEBHOOK_SECRET):
-//   curl -X POST "$PUBLIC_URL/functions/v1/set-webhook" -H "apikey: <secret key>"
+//   curl -X POST "$PUBLIC_URL/functions/v1/set-webhook"
+// No caller auth for now (auth: "none"): anyone who knows the URL can call it.
 
 async function setWebhook(req: Request): Promise<Response> {
   if (req.method !== "POST") {
@@ -27,5 +28,5 @@ async function setWebhook(req: Request): Promise<Response> {
 }
 
 export default {
-  fetch: withSupabase({ auth: "secret" }, setWebhook),
+  fetch: withSupabase({ auth: "none" }, setWebhook),
 };
