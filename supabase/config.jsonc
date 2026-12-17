@@ -465,15 +465,9 @@
     // },
   },
 
-  // Per-function settings. Functions that use `withSupabase({ auth: 'none' })`
-  // turn off the platform JWT check so the wrapper decides who gets in.
+  // Per-function settings. Functions that authorize callers with `withSupabase`
+  // (auth modes other than 'user') turn off the platform JWT check.
   "functions": {
-    "hello-world": {
-      "verify_jwt": false
-    },
-    "ping-pong": {
-      "verify_jwt": false
-    },
     "telegram-webhook": {
       "verify_jwt": false
     },
