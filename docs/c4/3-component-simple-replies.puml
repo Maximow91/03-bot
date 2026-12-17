@@ -1,0 +1,32 @@
+@startuml component-simple-replies
+!include <C4/C4_Component>
+
+title Currency and weather bot: Components, /start and default reply
+
+skinparam nodesep 60
+skinparam ranksep 70
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+
+Container_Boundary(app, "HTTP application (Node.js 20 + Hono)") {
+  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "On /start passes the first name from the Telegram profile, on anything else passes only the chat")
+
+  Component(startPresenter, "startGreetingPresenter", "presentation", "greeting(firstName) → reply text, with /convert and /weather examples")
+  Component(defaultPresenter, "unrecognizedMessagePresenter", "presentation", "commandList() → reply text, without /start")
+
+  Component(startUc, "startGreetingUseCase", "application", "execute({ chatId, firstName }): sends the greeting")
+  Component(defaultUc, "unrecognizedMessageUseCase", "application", "execute({ chatId }): sends the default reply with the list of commands")
+
+  Component(tgClient, "telegramApiClient", "adapters", "sendMessage(chatId, text)")
+}
+
+Rel(router, startUc, "/start: execute({ chatId, firstName })")
+Rel(router, defaultUc, "anything else: execute({ chatId })")
+Rel(startUc, startPresenter, "greeting(firstName)", "temporary upward import")
+Rel(defaultUc, defaultPresenter, "commandList()", "temporary upward import")
+Rel(startUc, tgClient, "sendMessage")
+Rel(defaultUc, tgClient, "sendMessage")
+Rel(tgClient, telegram, "sendMessage", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml

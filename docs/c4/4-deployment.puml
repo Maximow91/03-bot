@@ -1,0 +1,44 @@
+@startuml deployment
+!include <C4/C4_Deployment>
+
+title Currency and weather bot: Deployment (local development)
+
+Deployment_Node(mac, "Developer's MacBook", "macOS, arm64") {
+  Deployment_Node(node, "Node.js", "v20, pnpm start process") {
+    Container(app, "HTTP application", "Hono, @hono/node-server", "Listens on port 3002")
+  }
+  Deployment_Node(cfd, "cloudflared", "Homebrew, pnpm tunnel process") {
+    Container(tunnel, "Tunnel agent", "cloudflared", "Quick Tunnel without an account, forwards requests to localhost:3002")
+  }
+  Deployment_Node(fs, "File system", "02-01-bot folder") {
+    ContainerDb(env, ".env", "Env file, in .gitignore", "TELEGRAM_TOKEN, WEBHOOK_SECRET, WEATHER_API_KEY, PUBLIC_URL (tunnel address). Only .env.example with placeholders is in git")
+  }
+}
+
+Deployment_Node(cf, "Cloudflare", "Global edge network") {
+  Container_Ext(edge, "trycloudflare.com", "Quick Tunnel", "Random HTTPS address, changes on every tunnel start")
+}
+
+Deployment_Node(tg, "Telegram", "Telegram cloud") {
+  Container_Ext(botApi, "Bot API", "api.telegram.org", "Stores the webhook address and the secret, delivers updates")
+}
+
+Deployment_Node(fx, "Frankfurter", "Public API, free") {
+  Container_Ext(fxApi, "Exchange rates API", "api.frankfurter.dev", "GET /v2/rate/{from}/{to}, no key")
+}
+
+Deployment_Node(wa, "WeatherAPI.com", "Public API, free plan with a monthly limit") {
+  Container_Ext(wApi, "Weather API", "api.weatherapi.com", "GET /v1/current.json, key in the key parameter")
+}
+
+Rel(tunnel, edge, "Opens the connection from inside", "QUIC, outbound port 7844")
+Rel(botApi, edge, "Update", "HTTPS POST /telegram/webhook")
+Rel(edge, tunnel, "Passes the request", "over the open connection")
+Rel(tunnel, app, "Forwards the request", "HTTP, localhost:3002")
+Rel(app, env, "Reads on startup through config.mjs", "node --env-file, process.env")
+Rel(app, botApi, "setWebhook, sendMessage", "HTTPS, JSON")
+Rel(app, fxApi, "Exchange rate", "HTTPS, JSON")
+Rel(app, wApi, "Current weather", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml

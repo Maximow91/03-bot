@@ -1,0 +1,47 @@
+@startuml component-before
+!include <C4/C4_Component>
+
+title Currency and weather bot: Components, overview (HTTP application)
+
+skinparam nodesep 60
+skinparam ranksep 70
+
+Container(tunnel, "cloudflared", "Cloudflare Tunnel agent", "Forwards requests to localhost:3002")
+ContainerDb(secrets, "token.mjs", "ES module, not in git", "TELEGRAM_TOKEN, WEBHOOK_SECRET, WEATHER_API_KEY")
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+
+Container_Boundary(app, "HTTP application (Node.js 20 + Hono)") {
+  Component(index, "src/index.mjs", "Entry point", "serve on PORT (3002 by default), then setWebhook(webhookUrl)")
+
+  Component(httpApp, "httpApp", "presentation, Hono", "Mounts routers with route('/telegram'), unknown path: 404 Not Found")
+  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "POST /webhook: checks the secret (otherwise 401), ignores updates without a new message, switches on the first word (case and @bot_name ignored), parses the command text into typed use case parameters, always replies 200 to Telegram")
+
+  Component(startUc, "startGreetingUseCase", "application", "Scenario /start: greeting. See component-simple-replies")
+  Component(convertUc, "convertCurrencyUseCase", "application", "Scenario /convert: currency conversion. See component-convert")
+  Component(weatherUc, "weatherUseCase", "application", "Scenario /weather: current weather. See component-weather")
+  Component(defaultUc, "unrecognizedMessageUseCase", "application", "Default reply with the list of commands. See component-simple-replies")
+
+  Component(tgClient, "telegramApiClient", "adapters", "sendMessage(chatId, text), setWebhook(webhookUrl)")
+}
+
+Rel(tunnel, httpApp, "POST /telegram/webhook", "HTTP")
+Rel(index, httpApp, "serve({ fetch: httpApp.fetch })")
+Rel(index, tgClient, "setWebhook(webhookUrl)")
+Rel(httpApp, router, "route('/telegram')")
+Rel(router, secrets, "WEBHOOK_SECRET", "import")
+
+Rel(router, startUc, "/start")
+Rel(router, convertUc, "/convert")
+Rel(router, weatherUc, "/weather")
+Rel(router, defaultUc, "anything else")
+
+Rel(startUc, tgClient, "sendMessage")
+Rel(convertUc, tgClient, "sendMessage")
+Rel(weatherUc, tgClient, "sendMessage")
+Rel(defaultUc, tgClient, "sendMessage")
+
+Rel(tgClient, telegram, "setWebhook, sendMessage", "HTTPS, JSON")
+Rel(tgClient, secrets, "TELEGRAM_TOKEN, WEBHOOK_SECRET", "import")
+
+SHOW_LEGEND()
+@enduml
